@@ -39,6 +39,8 @@ let activeChunks = [];
 const hud = createHud({ sidebar: document.querySelector('#sidebar'), progress: document.querySelector('#progress'), travel: position => travel(position) });
 const loadedImages = new Map();
 const requestedImages = new Set();
+const pendingImages = new Set();
+let refreshTimer = null;
 
 function loadIllustrations(chunks) {
   for (const chunk of chunks) {
@@ -50,8 +52,14 @@ function loadIllustrations(chunks) {
       image.src = new URL('../' + path, import.meta.url);
       image.decode().then(() => {
         loadedImages.set(path, image);
-        renderer?.refreshIllustration(path);
-        requestDraw();
+        // Les peintures arrivent par dizaines : on regroupe les mises à jour de texture.
+        pendingImages.add(path);
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          renderer?.refreshIllustration(new Set(pendingImages));
+          pendingImages.clear();
+          requestDraw();
+        }, 150);
       }).catch(() => {});
     }
   }
